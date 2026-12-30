@@ -8,7 +8,7 @@ import threading
 import time
 import uuid
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import imageio_ffmpeg
 from fastapi import BackgroundTasks, FastAPI, HTTPException
@@ -396,15 +396,14 @@ def run_download_job(job_id: str, req: DownloadRequest) -> None:
 
     cmd.append(req.url)
 
-    try:
+    def _exec_download(run_cmd: List[str]) -> Tuple[int, str]:
         proc = subprocess.Popen(
-            cmd,
+            run_cmd,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
             bufsize=1,
         )
-
         last_lines: List[str] = []
         assert proc.stdout is not None
         for raw_line in proc.stdout:
@@ -431,11 +430,23 @@ def run_download_job(job_id: str, req: DownloadRequest) -> None:
                     progress=99.0,
                     detail="Merging & converting with FFmpeg...",
                 )
-
         rc = proc.wait()
+        err_msg = last_lines[-1] if last_lines else "yt-dlp failed."
+        return rc, err_msg
+
+    try:
+        rc, err_msg = _exec_download(cmd)
+        if rc != 0 and ("No player URL available" in err_msg or "not a bot" in err_msg.lower() or "sign in to confirm" in err_msg.lower()):
+            fallback_cmd = [
+                *cmd[:-1],
+                "--extractor-args",
+                "youtube:player_client=tv,mweb,web_safari",
+                req.url,
+            ]
+            rc, err_msg = _exec_download(fallback_cmd)
+
         if rc != 0:
-            err_msg = last_lines[-1] if last_lines else "yt-dlp failed."
-            raise RuntimeError(err_msg)
+            raise RuntimeError(friendly_ytdlp_error(err_msg))
 
         files = [p for p in job_dir.iterdir() if p.is_file()]
         if not files:
