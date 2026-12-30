@@ -54,9 +54,10 @@ def get_ytdlp_bin() -> str:
 
 def get_js_runtime_args() -> List[str]:
     node_path = shutil.which("node") or ("/usr/local/bin/node" if Path("/usr/local/bin/node").exists() else None)
+    args: List[str] = ["--remote-components", "ejs:github"]
     if node_path:
-        return ["--js-runtimes", f"node:{node_path}"]
-    return []
+        args.extend(["--js-runtimes", f"node:{node_path}"])
+    return args
 
 
 def normalize_to_netscape(raw_text: str) -> str:
