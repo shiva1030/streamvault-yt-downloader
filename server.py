@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -56,6 +57,31 @@ def get_js_runtime_args() -> List[str]:
     if node_path:
         return ["--js-runtimes", f"node:{node_path}"]
     return []
+
+
+def get_cookie_args() -> List[str]:
+    """Return yt-dlp --cookies args from YOUTUBE_COOKIES env var or Render Secret File."""
+    cookies_env = os.environ.get("YOUTUBE_COOKIES", "").strip()
+    if cookies_env:
+        cookie_file = Path(tempfile.gettempdir()) / "yt_cookies.txt"
+        cookie_file.write_text(cookies_env + "\n", encoding="utf-8")
+        return ["--cookies", str(cookie_file)]
+
+    for candidate in (Path("/etc/secrets/cookies.txt"), BASE_DIR / "cookies.txt"):
+        if candidate.exists():
+            return ["--cookies", str(candidate)]
+    return []
+
+
+def friendly_ytdlp_error(raw_err: str) -> str:
+    lower = raw_err.lower()
+    if "not a bot" in lower or "sign in to confirm" in lower:
+        return (
+            "YouTube flagged this cloud server IP for bot verification. "
+            "To fix this on Render, export your YouTube cookies (Netscape format) "
+            "and add them as a YOUTUBE_COOKIES environment variable or /etc/secrets/cookies.txt Secret File in Render."
+        )
+    return raw_err
 
 
 def get_ffmpeg_path() -> str:
@@ -142,6 +168,7 @@ async def fetch_video_info(payload: InfoRequest):
         "--no-playlist",
         "--no-warnings",
         *get_js_runtime_args(),
+        *get_cookie_args(),
         url,
     ]
 
@@ -149,7 +176,7 @@ async def fetch_video_info(payload: InfoRequest):
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=45)
         if proc.returncode != 0:
             err = (proc.stderr or proc.stdout or "Failed to extract video info.").strip()
-            raise HTTPException(status_code=400, detail=err.splitlines()[-1])
+            raise HTTPException(status_code=400, detail=friendly_ytdlp_error(err.splitlines()[-1]))
         info = json.loads(proc.stdout)
     except HTTPException:
         raise
@@ -273,6 +300,7 @@ def run_download_job(job_id: str, req: DownloadRequest) -> None:
         "-o",
         outtmpl,
         *get_js_runtime_args(),
+        *get_cookie_args(),
     ]
 
     if req.media_type == "audio":
