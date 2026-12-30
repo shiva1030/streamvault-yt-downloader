@@ -231,7 +231,19 @@ async def fetch_video_info(payload: InfoRequest):
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=45)
         if proc.returncode != 0:
             err = (proc.stderr or proc.stdout or "Failed to extract video info.").strip()
-            raise HTTPException(status_code=400, detail=friendly_ytdlp_error(err.splitlines()[-1]))
+            if "No player URL available" in err:
+                fallback_cmd = [
+                    *cmd[:-1],
+                    "--extractor-args",
+                    "youtube:player_client=tv,mweb,web_safari",
+                    url,
+                ]
+                proc = subprocess.run(fallback_cmd, capture_output=True, text=True, timeout=45)
+                if proc.returncode != 0:
+                    err = (proc.stderr or proc.stdout or "Failed to extract video info.").strip()
+                    raise HTTPException(status_code=400, detail=friendly_ytdlp_error(err.splitlines()[-1]))
+            else:
+                raise HTTPException(status_code=400, detail=friendly_ytdlp_error(err.splitlines()[-1]))
         info = json.loads(proc.stdout)
     except HTTPException:
         raise
