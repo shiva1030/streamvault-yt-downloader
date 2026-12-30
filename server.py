@@ -59,18 +59,72 @@ def get_js_runtime_args() -> List[str]:
     return []
 
 
+def normalize_to_netscape(raw_text: str) -> str:
+    """Convert JSON cookies, headerless Netscape lines, or Cookie header strings to Netscape format."""
+    text = raw_text.strip()
+    if not text:
+        return ""
+
+    # 1. JSON array export (e.g. Cookie-Editor JSON)
+    if text.startswith("["):
+        try:
+            items = json.loads(text)
+            lines = ["# Netscape HTTP Cookie File"]
+            for c in items:
+                if not isinstance(c, dict) or "name" not in c:
+                    continue
+                domain = str(c.get("domain") or ".youtube.com")
+                include_subdomains = "TRUE" if domain.startswith(".") else "FALSE"
+                path = str(c.get("path") or "/")
+                secure = "TRUE" if c.get("secure") else "FALSE"
+                exp = int(float(c.get("expirationDate") or c.get("expiry") or 1893456000))
+                name = str(c.get("name", ""))
+                value = str(c.get("value", ""))
+                lines.append(f"{domain}\t{include_subdomains}\t{path}\t{secure}\t{exp}\t{name}\t{value}")
+            return "\n".join(lines) + "\n"
+        except Exception:
+            pass
+
+    # 2. Already Netscape (with or without header)
+    if "\t" in text:
+        if text.startswith("# Netscape HTTP Cookie File") or text.startswith("# HTTP Cookie File"):
+            return text + "\n"
+        return "# Netscape HTTP Cookie File\n" + text + "\n"
+
+    # 3. Raw Cookie header string (e.g. "VISITOR_INFO1_LIVE=...; YSC=...;")
+    if "=" in text:
+        lines = ["# Netscape HTTP Cookie File"]
+        for part in text.split(";"):
+            part = part.strip()
+            if "=" not in part:
+                continue
+            name, value = part.split("=", 1)
+            lines.append(f".youtube.com\tTRUE\t/\tTRUE\t1893456000\t{name.strip()}\t{value.strip()}")
+        if len(lines) > 1:
+            return "\n".join(lines) + "\n"
+
+    return text + "\n"
+
+
 def get_cookie_args() -> List[str]:
     """Return yt-dlp --cookies args from YOUTUBE_COOKIES env var or Render Secret File."""
-    cookies_env = os.environ.get("YOUTUBE_COOKIES", "").strip()
-    if cookies_env:
-        cookie_file = Path(tempfile.gettempdir()) / "yt_cookies.txt"
-        cookie_file.write_text(cookies_env + "\n", encoding="utf-8")
-        return ["--cookies", str(cookie_file)]
+    raw_cookies = os.environ.get("YOUTUBE_COOKIES", "").strip()
+    if not raw_cookies:
+        for candidate in (Path("/etc/secrets/cookies.txt"), BASE_DIR / "cookies.txt"):
+            if candidate.exists():
+                raw_cookies = candidate.read_text(encoding="utf-8", errors="ignore").strip()
+                break
 
-    for candidate in (Path("/etc/secrets/cookies.txt"), BASE_DIR / "cookies.txt"):
-        if candidate.exists():
-            return ["--cookies", str(candidate)]
-    return []
+    if not raw_cookies:
+        return []
+
+    normalized = normalize_to_netscape(raw_cookies)
+    if not normalized:
+        return []
+
+    cookie_file = Path(tempfile.gettempdir()) / "yt_cookies.txt"
+    cookie_file.write_text(normalized, encoding="utf-8")
+    return ["--cookies", str(cookie_file)]
 
 
 def friendly_ytdlp_error(raw_err: str) -> str:
