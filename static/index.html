@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StreamVault — YouTube 144p to 8K &amp; MP3 Downloader</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+    <div class="blob blob-3"></div>
+    <div class="grid-overlay"></div>
+  </div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="5 3 19 12 5 21 5 3"></polygon>
+        </svg>
+      </div>
+      <span class="brand-name">Stream<span>Vault</span></span>
+    </div>
+    <div class="pill-badges">
+      <span class="pill">144p – 8K UHD</span>
+      <span class="pill">MP3 64 – 320 kbps</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="hero-tag">Fast • Dynamic • All Resolutions</div>
+      <h1>Download Any YouTube Video in <span>Every Size</span></h1>
+      <p class="hero-sub">
+        Paste any YouTube, Shorts, or <code>youtu.be</code> link below to unlock all available video formats from <strong>144p to 8K</strong> and crystal-clear <strong>MP3</strong> audio bitrates.
+      </p>
+
+      <form id="url-form" class="search-box" autocomplete="off">
+        <div class="input-wrap">
+          <svg class="link-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+          </svg>
+          <input
+            id="url-input"
+            type="url"
+            placeholder="Paste YouTube video link here (e.g. https://www.youtube.com/watch?v=...)"
+            required
+          />
+          <button type="button" id="clear-btn" class="icon-btn hidden" title="Clear link" aria-label="Clear link">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="18" y1="6" x2="6" y2="18"/>
+              <line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+          <button type="button" id="paste-btn" class="paste-btn" title="Paste from clipboard">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+            </svg>
+            <span>Paste</span>
+          </button>
+        </div>
+        <button type="submit" id="fetch-btn" class="primary-btn">
+          <span class="btn-label">Get Formats</span>
+          <svg class="btn-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <line x1="5" y1="12" x2="19" y2="12"/>
+            <polyline points="12 5 19 12 12 19"/>
+          </svg>
+        </button>
+      </form>
+
+      <div id="error-banner" class="error-banner hidden" role="alert"></div>
+    </section>
+
+    <!-- Loading Skeleton -->
+    <section id="skeleton-section" class="results-card hidden" aria-hidden="true">
+      <div class="skeleton-preview">
+        <div class="sk-thumb shimmer"></div>
+        <div class="sk-meta">
+          <div class="sk-line wide shimmer"></div>
+          <div class="sk-line med shimmer"></div>
+          <div class="sk-line short shimmer"></div>
+        </div>
+      </div>
+      <div class="sk-grid">
+        <div class="sk-row shimmer"></div>
+        <div class="sk-row shimmer"></div>
+        <div class="sk-row shimmer"></div>
+        <div class="sk-row shimmer"></div>
+      </div>
+    </section>
+
+    <!-- Dynamic Results -->
+    <section id="results-section" class="results-card hidden">
+      <div class="video-preview">
+        <div class="thumb-wrap">
+          <img id="video-thumb" src="" alt="Video thumbnail" />
+          <span id="video-duration" class="duration-badge">00:00</span>
+        </div>
+        <div class="video-meta">
+          <div class="meta-chips">
+            <span id="video-channel" class="chip">Channel</span>
+            <span id="video-views" class="chip">Views</span>
+          </div>
+          <h2 id="video-title">Video Title</h2>
+          <div class="quick-actions">
+            <button type="button" id="quick-best-video" class="quick-btn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              <span>Best Video</span>
+            </button>
+            <button type="button" id="quick-best-mp3" class="quick-btn secondary">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M9 18V5l12-2v13"/>
+                <circle cx="6" cy="18" r="3"/>
+                <circle cx="18" cy="16" r="3"/>
+              </svg>
+              <span>Best MP3 (320k)</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="tabs-bar">
+        <button type="button" class="tab-btn active" data-tab="video">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="2" y="4" width="20" height="16" rx="2"/>
+            <polygon points="10 9 15 12 10 15 10 9"/>
+          </svg>
+          <span>Video Formats (144p – 8K)</span>
+          <span id="video-count" class="count-badge">0</span>
+        </button>
+        <button type="button" class="tab-btn" data-tab="audio">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M9 18V5l12-2v13"/>
+            <circle cx="6" cy="18" r="3"/>
+            <circle cx="18" cy="16" r="3"/>
+          </svg>
+          <span>MP3 Audio Sizes</span>
+          <span id="audio-count" class="count-badge">5</span>
+        </button>
+      </div>
+
+      <div id="video-panel" class="format-list"></div>
+      <div id="audio-panel" class="format-list hidden"></div>
+    </section>
+
+    <!-- Recent History -->
+    <section id="history-section" class="history-section hidden">
+      <div class="history-header">
+        <h3>Recent Videos</h3>
+        <button type="button" id="clear-history-btn" class="text-btn">Clear</button>
+      </div>
+      <div id="history-list" class="history-grid"></div>
+    </section>
+  </main>
+
+  <!-- Active Download Toast -->
+  <div id="download-toast" class="download-toast hidden" aria-live="polite">
+    <div class="toast-top">
+      <div class="toast-info">
+        <span id="toast-title" class="toast-title">Preparing download...</span>
+        <span id="toast-detail" class="toast-detail">Starting...</span>
+      </div>
+      <button type="button" id="toast-close" class="icon-btn" aria-label="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+    <div class="progress-track">
+      <div id="toast-progress" class="progress-fill" style="width: 0%"></div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
